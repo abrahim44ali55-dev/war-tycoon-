@@ -1,0 +1,167 @@
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+local Window = Rayfield:CreateWindow({
+   Name = "AM_BR",
+   LoadingTitle = "AM_BRCR7",
+   LoadingSubtitle = "Universal Engine",
+   ConfigurationSaving = { Enabled = false }
+})
+
+local Tab = Window:CreateTab("التحكم Main", 4483362458)
+
+local autoCollect = false
+local autoBuild = false
+local autoRebirthStats = false
+local antiAfkEnabled = false
+local autoOilVisit = false
+local moveMethod = "Teleport"
+
+local function moveTo(targetCFrame)
+    local char = game.Players.LocalPlayer.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+    
+    if moveMethod == "Teleport" then
+        char.HumanoidRootPart.CFrame = targetCFrame + Vector3.new(0, 3, 0)
+    elseif moveMethod == "Tween" then
+        local tweenService = game:GetService("TweenService")
+        local distance = (char.HumanoidRootPart.Position - targetCFrame.Position).Magnitude
+        local info = TweenInfo.new(distance / 50, Enum.EasingStyle.Linear)
+        local tween = tweenService:Create(char.HumanoidRootPart, info, {CFrame = targetCFrame + Vector3.new(0, 3, 0)})
+        tween:Play()
+        tween.Completed:Wait()
+    end
+end
+
+Tab:CreateDropdown({
+   Name = "Movement نظام الحركة",
+   Options = {"Teleport", "Tween"},
+   CurrentOption = {"Teleport"},
+   MultipleOptions = false,
+   Callback = function(Option)
+      moveMethod = Option[1]
+   end,
+})
+
+task.spawn(function()
+    local vu = game:GetService("VirtualUser")
+    game.Players.LocalPlayer.Idled:Connect(function()
+        if antiAfkEnabled then
+            vu:CaptureController()
+            vu:ClickButton2(Vector2.new())
+        end
+    end)
+end)
+
+local function pressConfirm()
+    pcall(function()
+        local playerGui = game.Players.LocalPlayer:WaitForChild("PlayerGui")
+        local confirmBtn = playerGui.UI.Container.HUD.Menu.HUD.Rebirths.RebirthMenu.Background.Body.Options:FindFirstChild("ConfirmButton")
+        if confirmBtn and confirmBtn.Visible then
+            firesignal(confirmBtn.MouseButton1Click)
+            firesignal(confirmBtn.Activated)
+        end
+    end)
+end
+
+task.spawn(function()
+    while true do
+        if autoOilVisit then
+            local char = game.Players.LocalPlayer.Character
+            if char and char:FindFirstChild("HumanoidRootPart") then
+                for _, obj in pairs(game.Workspace:GetDescendants()) do
+                    if obj:IsA("ProximityPrompt") and (obj.Name == "DefaultExtractor" or obj.ActionText == "مستخرج الزيت") then
+                        local oldPos = char.HumanoidRootPart.CFrame
+                        char.HumanoidRootPart.CFrame = obj.Parent.CFrame + Vector3.new(0, 3, 0)
+                        local t = 0
+                        while t < 20 and autoOilVisit do
+                            fireproximityprompt(obj)
+                            task.wait(1)
+                            t = t + 1
+                        end
+                        char.HumanoidRootPart.CFrame = oldPos
+                        break
+                    end
+                end
+            end
+        end
+        task.wait(40)
+    end
+end)
+
+task.spawn(function()
+    while task.wait(0.7) do
+        local player = game.Players.LocalPlayer
+        local stats = player:FindFirstChild("leaderstats")
+        if not stats or not autoBuild then continue end
+        
+        local myCash = stats.Cash.Value
+        local buttons = game.Workspace:FindFirstChild("UnpurchasedButtons", true)
+
+        local allCashDone = true
+        if buttons then
+            for _, btn in pairs(buttons:GetChildren()) do
+                local bType = btn:GetAttribute("ButtonType")
+                local price = btn:GetAttribute("Price")
+                
+                if bType == "Cash" and price and price > 0 then
+                    allCashDone = false
+                    if myCash >= price then
+                        moveTo(btn:GetModelCFrame())
+                        task.wait(0.5)
+                        break
+                    end
+                end
+            end
+        end
+
+        if autoRebirthStats and allCashDone and myCash >= 500000 then
+            for _, obj in pairs(game.Workspace:GetDescendants()) do
+                if obj.Name == "RebirthButton" or obj.Name == "Rebirth" then
+                    moveTo(obj.CFrame)
+                    task.wait(0.5)
+                    pressConfirm() 
+                    break
+                end
+            end
+        end
+    end
+end)
+
+task.spawn(function()
+    while true do
+        if autoBuild then
+            local hum = game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+            if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+        end
+        task.wait(2)
+    end
+end)
+
+task.spawn(function()
+    while true do
+        if autoCollect then
+            pcall(function()
+                local player = game.Players.LocalPlayer
+                local tycoons = workspace:FindFirstChild("Tycoon") and workspace.Tycoon:FindFirstChild("Tycoons")
+                for _, t in ipairs(tycoons:GetChildren()) do
+                    if t.Owner.Value == player then
+                        local col = t.Essentials.CollectorParts.Collector
+                        local sound = col:FindFirstChild("Cash")
+                        if sound then sound:Destroy() end
+                        local old = col.CFrame
+                        col.CFrame = player.Character.HumanoidRootPart.CFrame + Vector3.new(0, -3, 0)
+                        task.wait(0.1)
+                        col.CFrame = old
+                    end
+                end
+            end)
+        end
+        task.wait(1)
+    end
+end)
+
+Tab:CreateToggle({Name = "Anti-AFK (مانع الطرد)", CurrentValue = false, Callback = function(v) antiAfkEnabled = v end})
+Tab:CreateToggle({Name = "Auto Build (بناء تلقائي)", CurrentValue = false, Callback = function(v) autoBuild = v end})
+Tab:CreateToggle({Name = "Auto Rebirth (أوتو ريبرث)", CurrentValue = false, Callback = function(v) autoRebirthStats = v end})
+Tab:CreateToggle({Name = "Auto Oil (تجميع زيت)", CurrentValue = false, Callback = function(v) autoOilVisit = v end})
+Tab:CreateToggle({Name = "Auto Collect (سحب كاش)", CurrentValue = false, Callback = function(v) autoCollect = v end})
